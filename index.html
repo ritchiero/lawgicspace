@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lawgic Space</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Idea: ficha de producto en dos columnas (galeria con pestanas + configurador), sobre papel calido; el 3D es una pestana mas. Tema unico, claro. */
+:root{
+  --paper:#f1f0ea; --card:#ffffff; --ink:#17181a; --muted:#6d6f6a; --line:#dcdad1;
+  --green:#0f3a33; --mint:#bfe9d9; --wood:#a9793f;
+  --display:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:26px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--display);-webkit-font-smoothing:antialiased;padding-bottom:92px}
+img{max-width:100%;display:block}
+h1,h2,h3,p{margin:0}
+h1,h2{font-weight:600;letter-spacing:-.03em;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(34px,4.4vw,52px)}
+h2{font-size:clamp(28px,3.4vw,42px)}
+h3{font-size:19px;font-weight:600;letter-spacing:-.015em}
+.eyebrow{font:500 12px/1.3 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.wrap{width:min(1240px,100% - 40px);margin:0 auto}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.pill{appearance:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 16px;font:500 13px/1 var(--display);transition:background .2s,border-color .2s,color .2s}
+.pill:hover{border-color:var(--ink)}
+.pill.dark,.pill[data-on="1"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.cta{appearance:none;border:0;background:var(--ink);color:#fff;border-radius:999px;padding:15px 26px;font:500 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;transition:background .2s}
+.cta:hover{background:var(--green)}
+
+header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0}
+header.top nav{display:flex;gap:26px;font-size:14px}
+header.top nav a{color:var(--ink);text-decoration:none}
+header.top nav a:hover{text-decoration:underline;text-underline-offset:4px}
+
+.hero{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:34px;align-items:start}
+.gallery{position:sticky;top:18px}
+.stage{position:relative;aspect-ratio:4/3;max-height:74vh;width:100%;border-radius:var(--r);overflow:hidden;background:#0e0e0e}
+.panel{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .35s}
+.panel[data-on="1"]{opacity:1;visibility:visible}
+.panel img{width:100%;height:100%;object-fit:cover}
+.tabs{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:999px;background:rgba(20,20,20,.62);backdrop-filter:blur(10px);max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none}
+.tabs button{appearance:none;border:0;background:transparent;color:#e9e7e0;border-radius:999px;padding:8px 13px;font:500 12.5px/1 var(--display);white-space:nowrap}
+.tabs button[data-on="1"]{background:#f1f0ea;color:var(--ink)}
+/* visor 3D dentro de la galeria */
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;outline:none;cursor:grab}
+#view:active{cursor:grabbing}
+.hud{position:absolute;display:flex;gap:6px;align-items:center;flex-wrap:wrap;pointer-events:none}
+.hud>*{pointer-events:auto}
+.hud button{appearance:none;border:1px solid #3e3e3e;background:rgba(14,14,14,.72);color:#e6e6e6;font:500 11px/1 var(--mono);padding:8px 12px;border-radius:999px;backdrop-filter:blur(6px)}
+.hud button:hover{border-color:#8a8a8a}
+.hud button[data-on="1"],#walk{background:#e6e6e6;border-color:#e6e6e6;color:#0e0e0e}
+#hud-zones{top:14px;left:14px;right:14px}
+#hud-tools{top:54px;left:14px}
+#zone{font:11px/1 var(--mono);color:#9a9a9a;min-width:44px;text-align:center}
+#hint{position:absolute;left:16px;bottom:64px;right:270px;font:11px/1.4 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:#7c7c7c;pointer-events:none}
+#map{position:absolute;right:14px;bottom:64px;width:230px;height:59px;border:1px solid #2a2a2a;border-radius:12px;background:rgba(14,14,14,.72);display:none}
+#fwd{position:absolute;right:14px;bottom:132px;width:52px;height:52px;border-radius:999px;border:1px solid #3e3e3e;background:rgba(14,14,14,.72);color:#fff;display:none}
+.stage[data-mode="walk"] #map{display:block}
+.stage[data-mode="walk"] [data-zoom]{display:none}
+@media (pointer:coarse){.stage[data-mode="walk"] #fwd{display:block}}
+#nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#cfcfcf}
+#nogl[hidden]{display:none}
+
+.buy{display:flex;flex-direction:column;gap:18px}
+.buy .lead{color:var(--muted);font-size:17px;max-width:38ch}
+.from{font-size:17px}
+.from b{font-weight:600}
+.box{background:var(--card);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:12px}
+.box h3{margin-bottom:2px}
+.opt{appearance:none;width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:14px;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:15px 16px;transition:border-color .2s,box-shadow .2s}
+.opt:hover{border-color:var(--ink)}
+.opt[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt .t{font-weight:600;font-size:15.5px;letter-spacing:-.01em}
+.opt .s{color:var(--muted);font-size:13.5px}
+.opt .v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.opt .v small{display:block;font:400 11px/1.3 var(--mono);color:var(--muted);text-align:right;letter-spacing:.04em}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;font-size:13.5px;color:var(--muted);padding:4px 4px 0}
+.facts span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin-right:9px;vertical-align:middle}
+
+section{padding:96px 0 0}
+.head{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;margin-bottom:40px}
+.head p{color:var(--muted);max-width:56ch}
+.specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.spec{background:var(--card);border-radius:var(--r);padding:26px;display:flex;flex-direction:column;gap:8px;min-height:210px}
+.spec .n{font-size:clamp(30px,3.2vw,40px);font-weight:600;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums}
+.spec p{color:var(--muted);font-size:14.5px}
+.spec button{margin-top:auto;align-self:flex-start}
+.spec:nth-child(2){background:var(--green);color:#fff}
+.spec:nth-child(2) p{color:var(--mint)}
+.spec:nth-child(2) .pill{background:transparent;border-color:rgba(255,255,255,.4);color:#fff}
+.forms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.form{appearance:none;text-align:left;border:1px solid transparent;background:var(--card);border-radius:var(--r);padding:22px;display:flex;flex-direction:column;gap:14px;transition:border-color .2s}
+.form:hover{border-color:var(--ink)}
+.form[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.form svg{width:100%;height:auto;border-radius:16px;background:var(--paper)}
+.form .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.form .seats{font:500 12px/1 var(--mono);letter-spacing:.06em;color:var(--muted);white-space:nowrap}
+.form p{color:var(--muted);font-size:14.5px}
+
+footer{margin-top:110px;background:var(--green);color:#fff;border-radius:var(--r) var(--r) 0 0}
+footer .in{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;padding:54px 0 60px}
+footer .tag{font:500 13px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mint)}
+footer .big{font-size:clamp(28px,3.6vw,46px);font-weight:600;letter-spacing:-.03em;line-height:1.05;max-width:16ch;margin-top:18px}
+
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-top:1px solid var(--line)}
+.bar .in{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0}
+.bar .sel{font-size:14px;color:var(--muted)}
+.bar .sel b{color:var(--ink);font-weight:600}
+.bar .right{display:flex;align-items:center;gap:18px}
+.bar .price{font-weight:600;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.sheet{position:fixed;inset:0;z-index:40;display:none;place-items:center;padding:20px;background:rgba(23,24,26,.5)}
+.sheet[data-on="1"]{display:grid}
+.sheet .card{width:min(520px,100%);background:var(--card);border-radius:var(--r);padding:28px;display:flex;flex-direction:column;gap:16px;max-height:calc(100% - 40px);overflow:auto}
+.sheet label{display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:var(--muted)}
+.sheet input,.sheet textarea{font:15px/1.5 var(--display);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:12px 18px;background:var(--paper)}
+.sheet textarea{border-radius:18px;min-height:150px;resize:vertical;font:13px/1.6 var(--mono)}
+.sheet .acts{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.sheet .note{font-size:13px;color:var(--muted)}
+
+@media (max-width:980px){
+  .hero{grid-template-columns:1fr}.gallery{position:static}
+  .specs,.forms{grid-template-columns:1fr 1fr}
+  header.top nav{display:none}
+}
+@media (max-width:620px){
+  .specs,.forms{grid-template-columns:1fr}
+  .stage{aspect-ratio:1/1}
+  #hint{display:none}#hud-tools{top:90px}
+  .bar .sel{display:none}.bar .in{justify-content:space-between}
+  section{padding-top:72px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+@media (min-width:981px){
+  .hero{grid-template-columns:1fr;gap:30px}
+  .gallery{position:static;width:min(1760px,100vw - 40px);margin-inline:calc((100% - min(1760px,100vw - 40px))/2)}
+  .stage{aspect-ratio:auto;height:min(84vh,980px);max-height:none}
+  .buy{display:block;columns:2;column-gap:56px}
+  .buy>*{break-inside:avoid;margin-bottom:18px}
+}
+</style></head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <svg width="124" height="28.7" role="img" aria-label="Lawgic" viewBox="0 0 1911 442" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M286.932 186.215C286.932 186.215 287.228 185.775 287.721 185.091C288.707 183.674 290.531 181.084 292.553 178.397C292.553 178.397 292.553 178.348 292.602 178.299C295.511 174.537 305.075 162.175 314.738 146.539C315.379 145.464 316.02 144.438 316.661 143.363C323.366 132.124 327.458 111.797 327.902 91.2752C328.148 80.3788 327.359 69.4825 325.387 59.8566C319.668 32.1515 284.024 0 284.024 0L282.052 2.63858C280.079 5.27715 265.634 21.6461 252.52 46.5171C239.406 71.3881 242.019 117.905 248.773 137.695C255.577 157.533 276.727 182.99 276.727 182.99C276.727 182.99 287.425 188.414 259.077 265.372C200.902 423.687 0 426.228 0 426.228V441.571C0 441.571 24.8971 444.502 64.5351 433.068C118.618 417.481 134.789 414.696 185.126 375.215C235.462 335.783 256.908 293.761 272.241 255.942C284.171 226.527 286.883 186.215 286.883 186.215" fill="black"/>
+<path d="M465.61 318.679C465.61 318.679 455.059 310.519 439.332 300.453C423.605 290.388 379.678 278.27 334.074 284.084C288.422 289.899 259.137 321.708 259.137 321.708C259.137 321.708 259.334 321.904 259.58 322.197H259.137C259.137 322.197 271.856 337.051 309.769 352.98C347.681 368.91 365.233 364.756 402.849 356.401C440.466 348.045 465.61 319.216 465.61 319.216H465.166C465.412 318.923 465.61 318.728 465.61 318.728" fill="black"/>
+<path d="M226.49 249.095C226.49 249.095 226.983 247.629 227.821 245.039C229.399 240.104 232.061 231.064 234.773 219.777C237.879 206.829 236.055 179.905 225.208 151.712C221.609 142.33 216.975 132.802 211.158 123.616C193.064 94.8847 162.842 80.7145 150.517 75.8771C147.066 74.509 144.995 73.8738 144.995 73.8738C144.995 73.8738 134.987 90.3893 133.459 128.795C131.881 167.25 142.728 180.687 165.406 209.663C188.085 238.638 226.49 249.144 226.49 249.144" fill="black"/>
+<path d="M47.2751 226.425C59.2059 263.267 74.1442 272.747 105.746 293.416C135.869 313.156 173.634 312.716 177.085 312.619H177.331C177.331 312.619 177.035 299.914 174.916 282.373C172.796 264.831 153.765 226.279 118.959 198.378C84.2016 170.478 38.9925 171.015 38.9925 171.015H38.6967L38.9432 171.259C38.5488 173.556 36.0837 192.026 47.2258 226.474" fill="black"/>
+<path d="M38.7355 374.427C56.6318 374.427 71.1263 361.039 71.1263 344.523C71.1263 328.008 56.6318 314.62 38.7355 314.62C20.8392 314.62 6.34473 328.008 6.34473 344.523C6.34473 361.039 20.8392 374.427 38.7355 374.427Z" fill="black"/>
+<path d="M496.656 161.422L495.029 161.959C491.036 160.591 479.993 156.926 465.449 153.066C447.06 148.229 401.259 149.841 360.092 168.995C323.412 186.049 306.206 218.786 302.903 225.627L302.312 225.823C302.312 225.823 302.509 225.92 302.706 226.067C302.459 226.653 302.312 226.946 302.312 226.946C302.312 226.946 319.518 237.159 360.98 240.97C402.442 244.732 417.627 235.595 450.313 216.441C483 197.287 496.706 162.546 496.706 162.546C496.706 162.546 496.558 162.497 496.311 162.399C496.558 161.764 496.706 161.422 496.706 161.422" fill="black"/>
+<path d="M980.147 270.2C980.147 287.907 980.989 305.229 983.513 315.623H926.419L922.665 296.761H921.435C908.1 311.773 887.257 319.857 863.112 319.857C821.877 319.857 797.279 292.142 797.279 262.117C797.279 213.23 844.793 190.133 916.839 190.133V187.824C916.839 177.815 911.013 163.573 879.748 163.573C858.904 163.573 836.831 170.117 823.496 177.43L811.844 140.092C826.02 132.778 853.92 123.154 891.011 123.154C958.915 123.154 980.147 160.108 980.147 204.376V270.2ZM918.911 226.702C885.574 226.702 859.746 234.016 859.746 256.343C859.746 271.355 870.556 278.669 884.732 278.669C900.138 278.669 913.473 269.045 917.616 257.112C918.457 254.033 918.846 250.568 918.846 247.104V226.702H918.911Z" fill="black"/>
+<path d="M1069.32 127.443L1086.02 204.816C1089.78 224.063 1093.92 244.849 1097.29 266.406H1098.52C1102.27 245.234 1108.55 223.678 1113.08 205.201L1134.77 127.443H1184.74L1205.13 202.506C1210.96 224.063 1216.39 244.849 1220.15 266.406H1220.99C1223.9 245.234 1228.05 223.678 1233.09 202.121L1250.18 127.443H1312.26L1249.8 315.613H1190.63L1171.47 249.789C1166.03 231.312 1162.28 214.375 1158.13 190.894H1157.29C1153.54 214.375 1149.4 232.082 1144.41 249.404L1123.96 315.613H1064.4L1004.85 127.443H1069.45H1069.32Z" fill="black"/>
+<path d="M1528.86 288.292C1528.86 324.476 1520.96 354.116 1497.59 372.978C1475.52 390.685 1445.1 396.075 1415.13 396.075C1388.07 396.075 1360.1 391.07 1341.79 381.832L1354.28 337.179C1367.22 344.108 1389.3 351.422 1413.44 351.422C1443.41 351.422 1466.33 336.794 1466.33 301.765V289.832H1465.49C1453.38 305.229 1433.83 314.083 1410.47 314.083C1360.04 314.083 1324.24 276.359 1324.24 222.468C1324.24 161.648 1366.32 123.154 1416.74 123.154C1444.64 123.154 1462.19 134.318 1472.61 150.1H1473.45L1475.52 127.389H1530.54C1529.7 139.707 1528.86 155.489 1528.86 183.589V288.292ZM1465.55 203.991C1465.55 200.527 1465.1 196.677 1464.32 193.213C1459.73 177.815 1447.69 167.422 1430.14 167.422C1406.78 167.422 1388.46 186.669 1388.46 220.928C1388.46 249.029 1403.47 270.97 1429.69 270.97C1446.39 270.97 1459.27 260.962 1463.42 247.489C1465.1 242.87 1465.49 236.711 1465.49 231.707V203.991H1465.55Z" fill="black"/>
+<path d="M1610.91 104.342C1590.91 104.342 1577.97 91.2543 1577.97 75.087C1577.97 58.9196 1591.3 45.8318 1611.69 45.8318C1632.08 45.8318 1644.58 58.5347 1645.03 75.087C1645.03 91.2543 1632.08 104.342 1611.3 104.342H1610.91ZM1579.71 127.438H1643.02V315.608H1579.71V127.438Z" fill="black"/>
+<path d="M1846.69 310.607C1835.42 315.611 1814.19 319.46 1790.05 319.46C1724.21 319.46 1682.14 282.121 1682.14 223.226C1682.14 168.565 1722.98 123.528 1798.79 123.528C1815.49 123.528 1833.81 126.222 1847.14 130.841L1837.11 174.339C1829.6 171.26 1818.33 168.565 1801.7 168.565C1768.36 168.565 1746.68 190.507 1747.13 220.917C1747.13 255.561 1772.12 273.653 1802.99 273.653C1818.01 273.653 1829.66 271.343 1839.24 267.494L1846.75 310.607H1846.69Z" fill="black"/>
+<path d="M598.594 56.2117H661.902V266.323H773.565V315.595H598.594V56.2117Z" fill="black"/>
+<path d="M1910.34 298.093C1910.34 311.694 1898.49 323.114 1883.35 323.114C1868.2 323.114 1856.61 311.823 1856.61 298.222C1856.61 284.621 1868.39 273.201 1883.54 273.201C1898.69 273.201 1910.4 284.428 1910.4 298.093M1902.38 298.093C1902.38 288.47 1894.09 280.579 1883.48 280.579C1872.86 280.579 1864.51 288.662 1864.51 298.286C1864.51 307.909 1872.67 315.8 1883.35 315.8C1894.03 315.8 1902.44 307.717 1902.44 298.093M1890.79 301.109L1895.58 308.294H1886.58L1883.74 302.584H1881.08V308.294H1873.12V286.225H1884.32C1890.86 286.225 1894.55 289.112 1894.55 294.052C1894.55 297.259 1893.19 299.697 1890.73 301.109M1884.38 297.003C1886.13 297.003 1887.1 296.04 1887.1 294.372C1887.1 292.704 1886.13 291.742 1884.38 291.742H1881.15V297.003H1884.38Z" fill="black"/>
+</svg>
+    <nav aria-label="Secciones"><a href="#espacio">El espacio</a><a href="#formaciones">Formaciones</a><a href="#reserva">Reserva</a></nav>
+    <button class="pill dark" type="button" data-open>Solicitar fecha</button>
+  </header>
+
+  <main class="hero" id="reserva">
+    <div class="gallery">
+      <div class="stage" id="stage" data-mode="iso">
+        <div class="panel" data-panel="salon" data-on="0"><img src="img/salon.jpg" alt="Render del salón de Lawgic Space: escenario de madera con pantalla al centro y dos plantas a los lados"></div>
+        <div class="panel" data-panel="escenario" data-on="0"><img src="img/escenario.jpg" alt="Render del escenario visto en diagonal, con muros claros y techo negro" loading="lazy"></div>
+        <div class="panel" data-panel="entrada" data-on="0"><img src="img/entrada.jpg" alt="Render del salón visto desde el acceso" loading="lazy"></div>
+        <div class="panel" data-panel="banos" data-on="0"><img src="img/banos.jpg" alt="Render de un baño con paneles oscuros, papel tapiz en espiga y luz cálida indirecta" loading="lazy"></div>
+        <div class="panel" data-panel="jardin" data-on="0"><img src="img/jardin.jpg" alt="Render de la jardinera con árbol y banca curva al fondo del pasillo" loading="lazy"></div>
+        <div class="panel" data-panel="3d" data-on="1">
+          <canvas id="view" tabindex="0" aria-label="Modelo 3D de Lawgic Space. Arrastra para girar. Con el visor enfocado, las flechas lo mueven."></canvas>
+          <div class="hud" id="hud-zones" role="group" aria-label="Ir a una zona"><button type="button" data-go="all" data-on="0">Todo</button><button type="button" data-go="extremo" data-on="0">Jardín</button><button type="button" data-go="pasillo" data-on="0">Pasillo</button><button type="button" data-go="banos" data-on="0">Baños</button><button type="button" data-go="cabina" data-on="0">Cabina</button><button type="button" data-go="salon" data-on="0">Salón</button><button type="button" data-go="pantalla" data-on="0">Pantalla</button></div>
+          <div class="hud" id="hud-tools"><button type="button" data-turn="1" aria-label="Girar a la izquierda">⟲</button><button type="button" data-turn="-1" aria-label="Girar a la derecha">⟳</button><button type="button" data-zoom="-1" aria-label="Alejar">−</button><span id="zone"></span><button type="button" data-zoom="1" aria-label="Acercar">+</button><button type="button" id="walk">Caminar</button></div>
+          <div id="hint"></div>
+          <canvas id="map" width="250" height="64" aria-hidden="true"></canvas>
+          <button type="button" id="fwd" aria-label="Avanzar">▲</button>
+          <div id="nogl" hidden>Este navegador no pudo iniciar WebGL, así que el recorrido 3D no se puede mostrar aquí.</div>
+          <span id="cfg-text" hidden></span>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Vistas del espacio"><button type="button" role="tab" data-tab="3d" data-on="1" aria-selected="true">Recorrido 3D</button><button type="button" role="tab" data-tab="salon" data-on="0" aria-selected="false">Salón</button><button type="button" role="tab" data-tab="escenario" data-on="0" aria-selected="false">Escenario</button><button type="button" role="tab" data-tab="entrada" data-on="0" aria-selected="false">Vista de entrada</button><button type="button" role="tab" data-tab="banos" data-on="0" aria-selected="false">Baños</button><button type="button" role="tab" data-tab="jardin" data-on="0" aria-selected="false">Jardín</button></div>
+      </div>
+    </div>
+
+    <div class="buy">
+      <span class="eyebrow">Derecho · Tecnología · Comunidad</span>
+      <h1>Reserva Lawgic Space</h1>
+      <p class="lead">Un salón de 114 m² con pantalla LED, cabina de podcast y recorrido 3D para que veas tu evento montado antes de pedir fecha.</p>
+      <p class="from">Desde <b>$15,000 MXN</b> por medio día</p>
+
+      <div class="box">
+        <h3>Elige el horario</h3>
+        <button class="opt" type="button" data-plan="medio" aria-pressed="true"><span><span class="t">Medio día</span><br><span class="s">5 horas</span></span><span class="v">$15,000<small>MXN</small></span></button>
+        <button class="opt" type="button" data-plan="dia" aria-pressed="false"><span><span class="t">Día completo</span><br><span class="s">12 horas</span></span><span class="v">$30,000<small>MXN</small></span></button>
+      </div>
+
+      <div class="box">
+        <h3>Elige la formación</h3>
+        <button class="opt" type="button" data-form="sillas" aria-pressed="true"><span><span class="t">Auditorio</span><br><span class="s">Sillas en filas con pasillo central</span></span><span class="v" data-seats="sillas">50<small>LUGARES</small></span></button>
+        <button class="opt" type="button" data-form="mesas" aria-pressed="false"><span><span class="t">Workshop</span><br><span class="s">24 mesas dobles, dos sillas por mesa</span></span><span class="v" data-seats="mesas">48<small>LUGARES</small></span></button>
+        <button class="opt" type="button" data-form="herradura" aria-pressed="false"><span><span class="t">Herradura</span><br><span class="s">12 mesas en U, abierta a la pantalla</span></span><span class="v" data-seats="herradura">24<small>LUGARES</small></span></button>
+      </div>
+
+      <button class="cta" type="button" data-open>Solicitar fecha</button>
+      <div class="facts"><span>Pantalla LED de 5 × 3 m</span><span>Tarima de 6 × 2 m</span><span>Cabina de podcast</span><span>7.12 m de altura</span></div>
+    </div>
+  </main>
+
+  <section id="espacio">
+    <div class="head"><span class="eyebrow">El espacio en números</span><h2>Todo lo que hay adentro</h2><p>Cada tarjeta te lleva a ese punto del recorrido 3D.</p></div>
+    <div class="specs">
+      <article class="spec"><span class="n">114.27 m²</span><h3>Salón principal</h3><p>Planta libre con 7.12 m de altura.</p><button class="pill" type="button" data-see="salon">Ver en 3D</button></article>
+      <article class="spec"><span class="n">5 × 3 m</span><h3>Pantalla LED</h3><p>Al centro del escenario, sobre respaldo de madera.</p><button class="pill" type="button" data-see="pantalla">Ver en 3D</button></article>
+      <article class="spec"><span class="n">6 × 2 m</span><h3>Tarima</h3><p>Pegada al escenario, a 32 cm del piso.</p><button class="pill" type="button" data-see="pantalla">Ver en 3D</button></article>
+      <article class="spec"><span class="n">4.93 × 4.60 m</span><h3>Cabina de podcast</h3><p>Cuarto independiente con acceso desde el pasillo.</p><button class="pill" type="button" data-see="cabina">Ver en 3D</button></article>
+      <article class="spec"><span class="n">3</span><h3>Baños</h3><p>Dos individuales y uno accesible de 3.24 × 1.80 m, con dos lavabos.</p><button class="pill" type="button" data-see="banos">Ver en 3D</button></article>
+      <article class="spec"><span class="n">47 m</span><h3>Pasillo de acceso</h3><p>Remata en una jardinera con árbol y banca curva.</p><button class="pill" type="button" data-see="extremo">Ver en 3D</button></article>
+    </div>
+  </section>
+
+  <section id="formaciones">
+    <div class="head"><span class="eyebrow">Formaciones</span><h2>Tres maneras de montar el salón</h2><p>Elige una y el recorrido 3D cambia al instante.</p></div>
+    <div class="forms">
+      <button class="form" type="button" data-form="sillas" aria-pressed="true"><svg data-plan-of="sillas" viewBox="0 0 220 210" aria-hidden="true"></svg><span class="row"><h3>Auditorio</h3><span class="seats" data-seats-text="sillas">50 LUGARES</span></span><p>Cinco filas de diez sillas con pasillo central de 1.40 m. Para conferencias, lanzamientos y paneles.</p></button>
+      <button class="form" type="button" data-form="mesas" aria-pressed="false"><svg data-plan-of="mesas" viewBox="0 0 220 210" aria-hidden="true"></svg><span class="row"><h3>Workshop</h3><span class="seats" data-seats-text="mesas">48 LUGARES</span></span><p>Cuatro filas de seis mesas dobles, todas de frente a la pantalla. Para talleres y cursos con laptop.</p></button>
+      <button class="form" type="button" data-form="herradura" aria-pressed="false"><svg data-plan-of="herradura" viewBox="0 0 220 210" aria-hidden="true"></svg><span class="row"><h3>Herradura</h3><span class="seats" data-seats-text="herradura">24 LUGARES</span></span><p>Doce mesas en U con el centro libre para quien expone. Para discusión de casos y sesiones de trabajo.</p></button>
+    </div>
+  </section>
+</div>
+
+<footer><div class="wrap in"><div><div class="tag">Derecho · Tecnología · Comunidad</div><div class="big">Tu evento, montado antes de pedir fecha.</div></div><svg width="150" height="34.7" role="img" aria-label="Lawgic" viewBox="0 0 1911 442" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M286.932 186.215C286.932 186.215 287.228 185.775 287.721 185.091C288.707 183.674 290.531 181.084 292.553 178.397C292.553 178.397 292.553 178.348 292.602 178.299C295.511 174.537 305.075 162.175 314.738 146.539C315.379 145.464 316.02 144.438 316.661 143.363C323.366 132.124 327.458 111.797 327.902 91.2752C328.148 80.3788 327.359 69.4825 325.387 59.8566C319.668 32.1515 284.024 0 284.024 0L282.052 2.63858C280.079 5.27715 265.634 21.6461 252.52 46.5171C239.406 71.3881 242.019 117.905 248.773 137.695C255.577 157.533 276.727 182.99 276.727 182.99C276.727 182.99 287.425 188.414 259.077 265.372C200.902 423.687 0 426.228 0 426.228V441.571C0 441.571 24.8971 444.502 64.5351 433.068C118.618 417.481 134.789 414.696 185.126 375.215C235.462 335.783 256.908 293.761 272.241 255.942C284.171 226.527 286.883 186.215 286.883 186.215" fill="#FFFFFF"/>
+<path d="M465.61 318.679C465.61 318.679 455.059 310.519 439.332 300.453C423.605 290.388 379.678 278.27 334.074 284.084C288.422 289.899 259.137 321.708 259.137 321.708C259.137 321.708 259.334 321.904 259.58 322.197H259.137C259.137 322.197 271.856 337.051 309.769 352.98C347.681 368.91 365.233 364.756 402.849 356.401C440.466 348.045 465.61 319.216 465.61 319.216H465.166C465.412 318.923 465.61 318.728 465.61 318.728" fill="#FFFFFF"/>
+<path d="M226.49 249.095C226.49 249.095 226.983 247.629 227.821 245.039C229.399 240.104 232.061 231.064 234.773 219.777C237.879 206.829 236.055 179.905 225.208 151.712C221.609 142.33 216.975 132.802 211.158 123.616C193.064 94.8847 162.842 80.7145 150.517 75.8771C147.066 74.509 144.995 73.8738 144.995 73.8738C144.995 73.8738 134.987 90.3893 133.459 128.795C131.881 167.25 142.728 180.687 165.406 209.663C188.085 238.638 226.49 249.144 226.49 249.144" fill="#FFFFFF"/>
+<path d="M47.2751 226.425C59.2059 263.267 74.1442 272.747 105.746 293.416C135.869 313.156 173.634 312.716 177.085 312.619H177.331C177.331 312.619 177.035 299.914 174.916 282.373C172.796 264.831 153.765 226.279 118.959 198.378C84.2016 170.478 38.9925 171.015 38.9925 171.015H38.6967L38.9432 171.259C38.5488 173.556 36.0837 192.026 47.2258 226.474" fill="#FFFFFF"/>
+<path d="M38.7355 374.427C56.6318 374.427 71.1263 361.039 71.1263 344.523C71.1263 328.008 56.6318 314.62 38.7355 314.62C20.8392 314.62 6.34473 328.008 6.34473 344.523C6.34473 361.039 20.8392 374.427 38.7355 374.427Z" fill="#FFFFFF"/>
+<path d="M496.656 161.422L495.029 161.959C491.036 160.591 479.993 156.926 465.449 153.066C447.06 148.229 401.259 149.841 360.092 168.995C323.412 186.049 306.206 218.786 302.903 225.627L302.312 225.823C302.312 225.823 302.509 225.92 302.706 226.067C302.459 226.653 302.312 226.946 302.312 226.946C302.312 226.946 319.518 237.159 360.98 240.97C402.442 244.732 417.627 235.595 450.313 216.441C483 197.287 496.706 162.546 496.706 162.546C496.706 162.546 496.558 162.497 496.311 162.399C496.558 161.764 496.706 161.422 496.706 161.422" fill="#FFFFFF"/>
+<path d="M980.147 270.2C980.147 287.907 980.989 305.229 983.513 315.623H926.419L922.665 296.761H921.435C908.1 311.773 887.257 319.857 863.112 319.857C821.877 319.857 797.279 292.142 797.279 262.117C797.279 213.23 844.793 190.133 916.839 190.133V187.824C916.839 177.815 911.013 163.573 879.748 163.573C858.904 163.573 836.831 170.117 823.496 177.43L811.844 140.092C826.02 132.778 853.92 123.154 891.011 123.154C958.915 123.154 980.147 160.108 980.147 204.376V270.2ZM918.911 226.702C885.574 226.702 859.746 234.016 859.746 256.343C859.746 271.355 870.556 278.669 884.732 278.669C900.138 278.669 913.473 269.045 917.616 257.112C918.457 254.033 918.846 250.568 918.846 247.104V226.702H918.911Z" fill="#FFFFFF"/>
+<path d="M1069.32 127.443L1086.02 204.816C1089.78 224.063 1093.92 244.849 1097.29 266.406H1098.52C1102.27 245.234 1108.55 223.678 1113.08 205.201L1134.77 127.443H1184.74L1205.13 202.506C1210.96 224.063 1216.39 244.849 1220.15 266.406H1220.99C1223.9 245.234 1228.05 223.678 1233.09 202.121L1250.18 127.443H1312.26L1249.8 315.613H1190.63L1171.47 249.789C1166.03 231.312 1162.28 214.375 1158.13 190.894H1157.29C1153.54 214.375 1149.4 232.082 1144.41 249.404L1123.96 315.613H1064.4L1004.85 127.443H1069.45H1069.32Z" fill="#FFFFFF"/>
+<path d="M1528.86 288.292C1528.86 324.476 1520.96 354.116 1497.59 372.978C1475.52 390.685 1445.1 396.075 1415.13 396.075C1388.07 396.075 1360.1 391.07 1341.79 381.832L1354.28 337.179C1367.22 344.108 1389.3 351.422 1413.44 351.422C1443.41 351.422 1466.33 336.794 1466.33 301.765V289.832H1465.49C1453.38 305.229 1433.83 314.083 1410.47 314.083C1360.04 314.083 1324.24 276.359 1324.24 222.468C1324.24 161.648 1366.32 123.154 1416.74 123.154C1444.64 123.154 1462.19 134.318 1472.61 150.1H1473.45L1475.52 127.389H1530.54C1529.7 139.707 1528.86 155.489 1528.86 183.589V288.292ZM1465.55 203.991C1465.55 200.527 1465.1 196.677 1464.32 193.213C1459.73 177.815 1447.69 167.422 1430.14 167.422C1406.78 167.422 1388.46 186.669 1388.46 220.928C1388.46 249.029 1403.47 270.97 1429.69 270.97C1446.39 270.97 1459.27 260.962 1463.42 247.489C1465.1 242.87 1465.49 236.711 1465.49 231.707V203.991H1465.55Z" fill="#FFFFFF"/>
+<path d="M1610.91 104.342C1590.91 104.342 1577.97 91.2543 1577.97 75.087C1577.97 58.9196 1591.3 45.8318 1611.69 45.8318C1632.08 45.8318 1644.58 58.5347 1645.03 75.087C1645.03 91.2543 1632.08 104.342 1611.3 104.342H1610.91ZM1579.71 127.438H1643.02V315.608H1579.71V127.438Z" fill="#FFFFFF"/>
+<path d="M1846.69 310.607C1835.42 315.611 1814.19 319.46 1790.05 319.46C1724.21 319.46 1682.14 282.121 1682.14 223.226C1682.14 168.565 1722.98 123.528 1798.79 123.528C1815.49 123.528 1833.81 126.222 1847.14 130.841L1837.11 174.339C1829.6 171.26 1818.33 168.565 1801.7 168.565C1768.36 168.565 1746.68 190.507 1747.13 220.917C1747.13 255.561 1772.12 273.653 1802.99 273.653C1818.01 273.653 1829.66 271.343 1839.24 267.494L1846.75 310.607H1846.69Z" fill="#FFFFFF"/>
+<path d="M598.594 56.2117H661.902V266.323H773.565V315.595H598.594V56.2117Z" fill="#FFFFFF"/>
+<path d="M1910.34 298.093C1910.34 311.694 1898.49 323.114 1883.35 323.114C1868.2 323.114 1856.61 311.823 1856.61 298.222C1856.61 284.621 1868.39 273.201 1883.54 273.201C1898.69 273.201 1910.4 284.428 1910.4 298.093M1902.38 298.093C1902.38 288.47 1894.09 280.579 1883.48 280.579C1872.86 280.579 1864.51 288.662 1864.51 298.286C1864.51 307.909 1872.67 315.8 1883.35 315.8C1894.03 315.8 1902.44 307.717 1902.44 298.093M1890.79 301.109L1895.58 308.294H1886.58L1883.74 302.584H1881.08V308.294H1873.12V286.225H1884.32C1890.86 286.225 1894.55 289.112 1894.55 294.052C1894.55 297.259 1893.19 299.697 1890.73 301.109M1884.38 297.003C1886.13 297.003 1887.1 296.04 1887.1 294.372C1887.1 292.704 1886.13 291.742 1884.38 291.742H1881.15V297.003H1884.38Z" fill="#FFFFFF"/>
+</svg></div></footer>
+
+<div class="bar"><div class="wrap in"><div class="sel" id="bar-sel"></div><div class="right"><span class="price" id="bar-price"></span><button class="cta" type="button" data-open>Solicitar fecha</button></div></div></div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="card">
+    <span class="eyebrow">Tu solicitud</span>
+    <h3 id="sheet-title" style="font-size:26px;letter-spacing:-.03em">Solicitar fecha</h3>
+    <label for="f-fecha">Fecha tentativa<input id="f-fecha" type="date"></label>
+    <label for="f-nombre">Tu nombre o empresa<input id="f-nombre" type="text" autocomplete="organization"></label>
+    <label for="f-texto">Mensaje listo para enviar<textarea id="f-texto" readonly></textarea></label>
+    <div class="acts"><span class="note" id="f-note">Copia el mensaje y envíalo al equipo de Lawgic.</span><span style="display:flex;gap:8px"><button class="pill" type="button" data-close>Cerrar</button><button class="pill dark" type="button" id="f-copy">Copiar solicitud</button></span></div>
+  </div>
+</div>
+
+<script type="text/plain" id="logo-src"><svg width="1911" height="442" viewBox="0 0 1911 442" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M286.932 186.215C286.932 186.215 287.228 185.775 287.721 185.091C288.707 183.674 290.531 181.084 292.553 178.397C292.553 178.397 292.553 178.348 292.602 178.299C295.511 174.537 305.075 162.175 314.738 146.539C315.379 145.464 316.02 144.438 316.661 143.363C323.366 132.124 327.458 111.797 327.902 91.2752C328.148 80.3788 327.359 69.4825 325.387 59.8566C319.668 32.1515 284.024 0 284.024 0L282.052 2.63858C280.079 5.27715 265.634 21.6461 252.52 46.5171C239.406 71.3881 242.019 117.905 248.773 137.695C255.577 157.533 276.727 182.99 276.727 182.99C276.727 182.99 287.425 188.414 259.077 265.372C200.902 423.687 0 426.228 0 426.228V441.571C0 441.571 24.8971 444.502 64.5351 433.068C118.618 417.481 134.789 414.696 185.126 375.215C235.462 335.783 256.908 293.761 272.241 255.942C284.171 226.527 286.883 186.215 286.883 186.215" fill="black"/>
+<path d="M465.61 318.679C465.61 318.679 455.059 310.519 439.332 300.453C423.605 290.388 379.678 278.27 334.074 284.084C288.422 289.899 259.137 321.708 259.137 321.708C259.137 321.708 259.334 321.904 259.58 322.197H259.137C259.137 322.197 271.856 337.051 309.769 352.98C347.681 368.91 365.233 364.756 402.849 356.401C440.466 348.045 465.61 319.216 465.61 319.216H465.166C465.412 318.923 465.61 318.728 465.61 318.728" fill="black"/>
+<path d="M226.49 249.095C226.49 249.095 226.983 247.629 227.821 245.039C229.399 240.104 232.061 231.064 234.773 219.777C237.879 206.829 236.055 179.905 225.208 151.712C221.609 142.33 216.975 132.802 211.158 123.616C193.064 94.8847 162.842 80.7145 150.517 75.8771C147.066 74.509 144.995 73.8738 144.995 73.8738C144.995 73.8738 134.987 90.3893 133.459 128.795C131.881 167.25 142.728 180.687 165.406 209.663C188.085 238.638 226.49 249.144 226.49 249.144" fill="black"/>
+<path d="M47.2751 226.425C59.2059 263.267 74.1442 272.747 105.746 293.416C135.869 313.156 173.634 312.716 177.085 312.619H177.331C177.331 312.619 177.035 299.914 174.916 282.373C172.796 264.831 153.765 226.279 118.959 198.378C84.2016 170.478 38.9925 171.015 38.9925 171.015H38.6967L38.9432 171.259C38.5488 173.556 36.0837 192.026 47.2258 226.474" fill="black"/>
+<path d="M38.7355 374.427C56.6318 374.427 71.1263 361.039 71.1263 344.523C71.1263 328.008 56.6318 314.62 38.7355 314.62C20.8392 314.62 6.34473 328.008 6.34473 344.523C6.34473 361.039 20.8392 374.427 38.7355 374.427Z" fill="black"/>
+<path d="M496.656 161.422L495.029 161.959C491.036 160.591 479.993 156.926 465.449 153.066C447.06 148.229 401.259 149.841 360.092 168.995C323.412 186.049 306.206 218.786 302.903 225.627L302.312 225.823C302.312 225.823 302.509 225.92 302.706 226.067C302.459 226.653 302.312 226.946 302.312 226.946C302.312 226.946 319.518 237.159 360.98 240.97C402.442 244.732 417.627 235.595 450.313 216.441C483 197.287 496.706 162.546 496.706 162.546C496.706 162.546 496.558 162.497 496.311 162.399C496.558 161.764 496.706 161.422 496.706 161.422" fill="black"/>
+<path d="M980.147 270.2C980.147 287.907 980.989 305.229 983.513 315.623H926.419L922.665 296.761H921.435C908.1 311.773 887.257 319.857 863.112 319.857C821.877 319.857 797.279 292.142 797.279 262.117C797.279 213.23 844.793 190.133 916.839 190.133V187.824C916.839 177.815 911.013 163.573 879.748 163.573C858.904 163.573 836.831 170.117 823.496 177.43L811.844 140.092C826.02 132.778 853.92 123.154 891.011 123.154C958.915 123.154 980.147 160.108 980.147 204.376V270.2ZM918.911 226.702C885.574 226.702 859.746 234.016 859.746 256.343C859.746 271.355 870.556 278.669 884.732 278.669C900.138 278.669 913.473 269.045 917.616 257.112C918.457 254.033 918.846 250.568 918.846 247.104V226.702H918.911Z" fill="black"/>
+<path d="M1069.32 127.443L1086.02 204.816C1089.78 224.063 1093.92 244.849 1097.29 266.406H1098.52C1102.27 245.234 1108.55 223.678 1113.08 205.201L1134.77 127.443H1184.74L1205.13 202.506C1210.96 224.063 1216.39 244.849 1220.15 266.406H1220.99C1223.9 245.234 1228.05 223.678 1233.09 202.121L1250.18 127.443H1312.26L1249.8 315.613H1190.63L1171.47 249.789C1166.03 231.312 1162.28 214.375 1158.13 190.894H1157.29C1153.54 214.375 1149.4 232.082 1144.41 249.404L1123.96 315.613H1064.4L1004.85 127.443H1069.45H1069.32Z" fill="black"/>
+<path d="M1528.86 288.292C1528.86 324.476 1520.96 354.116 1497.59 372.978C1475.52 390.685 1445.1 396.075 1415.13 396.075C1388.07 396.075 1360.1 391.07 1341.79 381.832L1354.28 337.179C1367.22 344.108 1389.3 351.422 1413.44 351.422C1443.41 351.422 1466.33 336.794 1466.33 301.765V289.832H1465.49C1453.38 305.229 1433.83 314.083 1410.47 314.083C1360.04 314.083 1324.24 276.359 1324.24 222.468C1324.24 161.648 1366.32 123.154 1416.74 123.154C1444.64 123.154 1462.19 134.318 1472.61 150.1H1473.45L1475.52 127.389H1530.54C1529.7 139.707 1528.86 155.489 1528.86 183.589V288.292ZM1465.55 203.991C1465.55 200.527 1465.1 196.677 1464.32 193.213C1459.73 177.815 1447.69 167.422 1430.14 167.422C1406.78 167.422 1388.46 186.669 1388.46 220.928C1388.46 249.029 1403.47 270.97 1429.69 270.97C1446.39 270.97 1459.27 260.962 1463.42 247.489C1465.1 242.87 1465.49 236.711 1465.49 231.707V203.991H1465.55Z" fill="black"/>
+<path d="M1610.91 104.342C1590.91 104.342 1577.97 91.2543 1577.97 75.087C1577.97 58.9196 1591.3 45.8318 1611.69 45.8318C1632.08 45.8318 1644.58 58.5347 1645.03 75.087C1645.03 91.2543 1632.08 104.342 1611.3 104.342H1610.91ZM1579.71 127.438H1643.02V315.608H1579.71V127.438Z" fill="black"/>
+<path d="M1846.69 310.607C1835.42 315.611 1814.19 319.46 1790.05 319.46C1724.21 319.46 1682.14 282.121 1682.14 223.226C1682.14 168.565 1722.98 123.528 1798.79 123.528C1815.49 123.528 1833.81 126.222 1847.14 130.841L1837.11 174.339C1829.6 171.26 1818.33 168.565 1801.7 168.565C1768.36 168.565 1746.68 190.507 1747.13 220.917C1747.13 255.561 1772.12 273.653 1802.99 273.653C1818.01 273.653 1829.66 271.343 1839.24 267.494L1846.75 310.607H1846.69Z" fill="black"/>
+<path d="M598.594 56.2117H661.902V266.323H773.565V315.595H598.594V56.2117Z" fill="black"/>
+<path d="M1910.34 298.093C1910.34 311.694 1898.49 323.114 1883.35 323.114C1868.2 323.114 1856.61 311.823 1856.61 298.222C1856.61 284.621 1868.39 273.201 1883.54 273.201C1898.69 273.201 1910.4 284.428 1910.4 298.093M1902.38 298.093C1902.38 288.47 1894.09 280.579 1883.48 280.579C1872.86 280.579 1864.51 288.662 1864.51 298.286C1864.51 307.909 1872.67 315.8 1883.35 315.8C1894.03 315.8 1902.44 307.717 1902.44 298.093M1890.79 301.109L1895.58 308.294H1886.58L1883.74 302.584H1881.08V308.294H1873.12V286.225H1884.32C1890.86 286.225 1894.55 289.112 1894.55 294.052C1894.55 297.259 1893.19 299.697 1890.73 301.109M1884.38 297.003C1886.13 297.003 1887.1 296.04 1887.1 294.372C1887.1 292.704 1886.13 291.742 1884.38 291.742H1881.15V297.003H1884.38Z" fill="black"/>
+</svg></script>
+<script>window.SPACE_EMBED = true;</script>
+<script src="three.min.js"></script>
+<script src="app.js"></script>
+<script src="site.js"></script>
+</body></html>
